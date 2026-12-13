@@ -38,8 +38,7 @@ var rootCmd = &cobra.Command{
 		return cmd.Help()
 	},
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-		if cmd.Parent() == nil {
-			// Bare `aectl` just shows help — skip cluster initialisation.
+		if !needsCluster(cmd) {
 			return nil
 		}
 		ctx := context.Background()
@@ -57,6 +56,28 @@ var rootCmd = &cobra.Command{
 		}
 		return config.LoadThunderSecretFromCluster(ctx, client, aepNamespace)
 	},
+}
+
+// needsCluster reports whether a command talks to the cluster. Cobra's own help
+// and completion commands are local-only: generating a completion script has to
+// work on a machine that has no kubeconfig, and so does `aectl help`.
+func needsCluster(cmd *cobra.Command) bool {
+	if cmd.Parent() == nil {
+		// Bare `aectl` just shows help.
+		return false
+	}
+	for c := cmd; c != nil; c = c.Parent() {
+		switch c.Name() {
+		case "help", "completion", "__complete", "__completeNoDesc":
+			return false
+		}
+	}
+	// `aectl platform config test --config <file>` validates a local file, and
+	// only reads the cluster ConfigMap when no file is given.
+	if cmd.CommandPath() == "aectl platform config test" && configTestFile != "" {
+		return false
+	}
+	return true
 }
 
 func Execute() {
