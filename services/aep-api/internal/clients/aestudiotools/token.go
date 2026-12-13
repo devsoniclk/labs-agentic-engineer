@@ -126,7 +126,9 @@ func (c *clientCredentials) run(ctx context.Context, f *tokenFetch) {
 	tok, ttl, err := c.fetch(ctx)
 	c.mu.Lock()
 	if err == nil {
-		c.token, c.expiresAt = tok, c.now().Add(ttl)
+		// Round(0) drops the monotonic reading: the expiry is wall-clock time, and
+		// the monotonic clock stops while the host is suspended.
+		c.token, c.expiresAt = tok, c.now().Add(ttl).Round(0)
 	}
 	c.inflight = nil
 	c.mu.Unlock()

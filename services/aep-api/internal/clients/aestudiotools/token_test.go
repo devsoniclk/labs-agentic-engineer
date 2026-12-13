@@ -262,3 +262,21 @@ func TestClientCredentials_ConcurrentCallersShareOneFetch(t *testing.T) {
 		t.Fatalf("token requests = %d, want 1 shared fetch", c)
 	}
 }
+
+// The cached expiry is compared against the wall clock: a monotonic reading in
+// it freezes while the host is suspended, so a token that expired during the
+// suspend is still served.
+func TestClientCredentials_CachesWallClockExpiry(t *testing.T) {
+	idp := &idpServer{expires: 3600}
+	srv := httptest.NewServer(idp)
+	defer srv.Close()
+	ts := NewClientCredentials(srv.URL, "ae-studio-internal-client", "s3cret", nil)
+
+	if _, err := ts.Token(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	expiresAt := ts.(*clientCredentials).expiresAt
+	if expiresAt != expiresAt.Round(0) {
+		t.Fatalf("cached expiry keeps a monotonic clock reading: %v", expiresAt)
+	}
+}

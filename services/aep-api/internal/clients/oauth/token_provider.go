@@ -106,7 +106,9 @@ func (p *TokenProvider) fetchLocked() (string, error) {
 	}
 
 	p.token = tokenResp.AccessToken
-	p.expiresAt = time.Now().Add(time.Duration(tokenResp.ExpiresIn) * time.Second)
+	// Round(0) drops the monotonic reading: the expiry is wall-clock time, and the
+	// monotonic clock stops while the host is suspended.
+	p.expiresAt = time.Now().Add(time.Duration(tokenResp.ExpiresIn) * time.Second).Round(0)
 
 	return p.token, nil
 }
