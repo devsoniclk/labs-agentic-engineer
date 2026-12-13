@@ -103,7 +103,11 @@ func (c *client) token(ctx context.Context, scopes string) (string, error) {
 		ttl = time.Hour
 	}
 	c.cached, c.cachedScopes = out.AccessToken, scopes
-	c.cachedUntil = time.Now().Add(ttl - time.Minute)
+	// Round(0) drops the monotonic clock reading, so the cache compares the expiry on the wall
+	// clock the IdP's expires_in describes. The monotonic clock does not advance while the host is
+	// suspended, so a laptop that slept inside the token's lifetime would otherwise keep presenting
+	// a token that has already expired.
+	c.cachedUntil = time.Now().Add(ttl - time.Minute).Round(0)
 	return out.AccessToken, nil
 }
 
